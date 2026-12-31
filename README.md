@@ -130,6 +130,7 @@ layout: auto             # auto | vertical (ring on top, values below)
 ring_color: filament     # filament | state
 show_time: false         # remaining time and end time
 show_cover: false        # print preview faintly inside the ring
+show_queue: false        # how many jobs are waiting for this printer
 ```
 
 - While printing, the ring has the colour of the filament in use (white and black get an outline so they stay visible).

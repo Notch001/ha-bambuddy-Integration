@@ -7,7 +7,7 @@
  * One printer, compact (kitchen dashboards): type: custom:bambuddy-printer-card
  */
 
-const CARD_VERSION = "0.17.0";
+const CARD_VERSION = "0.18.0";
 
 const TEXT = {
   de: {
@@ -70,6 +70,10 @@ const TEXT = {
     pc_no_filament: "Kein Filament geladen",
     pc_show_time: "Restzeit und Ende anzeigen",
     pc_show_cover: "Vorschaubild im Ring",
+    pc_show_queue: "Anzahl wartender Aufträge",
+    pc_queue_0: "Keine Aufträge warten",
+    pc_queue_1: "1 Auftrag wartet",
+    pc_queue_n: "{n} Aufträge warten",
     pc_ring_color: "Ringfarbe",
     pc_ring_filament: "Filamentfarbe",
     pc_ring_state: "Statusfarbe",
@@ -149,6 +153,10 @@ const TEXT = {
     pc_no_filament: "No filament loaded",
     pc_show_time: "Show remaining and end time",
     pc_show_cover: "Preview image in the ring",
+    pc_show_queue: "Number of waiting jobs",
+    pc_queue_0: "No jobs waiting",
+    pc_queue_1: "1 job waiting",
+    pc_queue_n: "{n} jobs waiting",
     pc_ring_color: "Ring colour",
     pc_ring_filament: "Filament colour",
     pc_ring_state: "State colour",
@@ -1200,7 +1208,7 @@ const WALL_STYLE = `
 
 // ---- Printer card: one printer, big progress ring, print name, filament ----
 
-const PRINTER_DEFAULTS = { layout: "auto", show_time: false, show_cover: false, ring_color: "filament" };
+const PRINTER_DEFAULTS = { layout: "auto", show_time: false, show_cover: false, show_queue: false, ring_color: "filament" };
 
 // Relative luminance of "#rrggbb" (0 = black, 1 = white), null if not a colour.
 function luminance(hex) {
@@ -1256,7 +1264,7 @@ class BambuddyPrinterCard extends HTMLElement {
         {
           type: "grid",
           name: "",
-          schema: ["show_time", "show_cover"].map((name) => ({ name, default: PRINTER_DEFAULTS[name], selector: { boolean: {} } })),
+          schema: ["show_time", "show_cover", "show_queue"].map((name) => ({ name, default: PRINTER_DEFAULTS[name], selector: { boolean: {} } })),
         },
       ],
       computeLabel: (schema) => t[`pc_${schema.name}`] ?? schema.name,
@@ -1391,9 +1399,17 @@ class BambuddyPrinterCard extends HTMLElement {
       filament = `<div class="filament none"><span>${esc(t.pc_no_filament)}</span></div>`;
     }
 
+    // Jobs waiting for this printer (the running one does not count).
+    const waiting = this._config.show_queue ? num(this._state("sensor.printer_queue")) : null;
+    const queue = waiting == null
+      ? ""
+      : `<div class="waiting${waiting ? "" : " none"}"><ha-icon icon="mdi:tray-full"></ha-icon><span>${esc(
+          waiting === 0 ? t.pc_queue_0 : waiting === 1 ? t.pc_queue_1 : t.pc_queue_n.replace("{n}", waiting),
+        )}</span></div>`;
+
     this.shadowRoot.innerHTML = `<style>${PRINTER_STYLE}</style>
       <ha-card class="${printing ? "printing" : ""}${hasError ? " has-error" : ""}" style="--accent:${stateColor}">
-        <div class="pc${this._config.layout === "vertical" ? " vertical" : ""}">
+        <div class="pc${this._config.layout === "vertical" ? " vertical" : ""}${queue ? " with-queue" : ""}">
           ${ring}
           <div class="info">
             <div class="top"><span class="name">${esc(this._printer.name)}</span>
@@ -1401,6 +1417,7 @@ class BambuddyPrinterCard extends HTMLElement {
             <div class="job${hasJob ? "" : " idle"}">${esc(title)}</div>
             ${time}
             ${filament}
+            ${queue}
           </div>
         </div>
       </ha-card>`;
@@ -1445,6 +1462,9 @@ const PRINTER_STYLE = `
   .filament > span:last-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .filament.loaded { gap: 6px; flex-wrap: wrap; }
   .filament .label, .filament.none { color: var(--secondary-text-color); font-size: 0.9em; }
+  .waiting { display: flex; align-items: center; gap: 6px; font-size: 0.95em; font-weight: 500; color: var(--primary-text-color); }
+  .waiting ha-icon { --mdc-icon-size: 16px; flex: none; }
+  .waiting.none { font-size: 0.9em; font-weight: 400; color: var(--secondary-text-color); }
   .spool { flex: none; display: inline-block; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box;
     background: radial-gradient(circle, var(--card-background-color, #fff) 0 22%, var(--spool) 24%);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-text-color) 22%, transparent); vertical-align: middle; }
@@ -1456,6 +1476,7 @@ const PRINTER_STYLE = `
   .pc.vertical .ring { width: auto; height: min(58cqw, 240px); min-height: 72px; flex: 0 1 auto; }
   /* Same room for the text on every card, so rings in a row are equally big. */
   .pc.vertical .info { align-items: center; justify-content: flex-start; width: 100%; gap: 6px; min-height: 8.6em; flex: none; }
+  .pc.vertical.with-queue .info { min-height: 10.6em; }
   /* Only the ring gives way when the card is short; text never gets clipped. */
   .pc.vertical .info > * { flex: none; }
   .pc.vertical .top { justify-content: center; }
@@ -1464,6 +1485,7 @@ const PRINTER_STYLE = `
   .pc.vertical .name { font-size: clamp(0.8em, 3.4cqw, 0.95em); }
   .pc.vertical .time { font-size: clamp(0.9em, 4.2cqw, 1.2em); }
   .pc.vertical .filament { font-size: clamp(0.95em, 4.4cqw, 1.25em); }
+  .pc.vertical .waiting { justify-content: center; font-size: clamp(0.95em, 4.4cqw, 1.25em); }
   .pc.vertical .filament, .pc.vertical .time { justify-content: center; }
   @container (max-width: 300px) {
     .pc { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 12px; }
@@ -1471,11 +1493,11 @@ const PRINTER_STYLE = `
     .info { align-items: center; width: 100%; }
     .top { justify-content: center; }
     .name { flex: 0 1 auto; }
-    .filament, .time { justify-content: center; }
+    .filament, .time, .waiting { justify-content: center; }
   }
   @container (max-width: 300px) {
     .pc.vertical .job { -webkit-line-clamp: 2; }
-    .pc.vertical .info { min-height: 0; }
+    .pc.vertical .info, .pc.vertical.with-queue .info { min-height: 0; }
   }
   /* Very narrow (three cards in a one-column section): only what matters. */
   @container (max-width: 200px) {
@@ -1493,6 +1515,8 @@ const PRINTER_STYLE = `
     .time > span { display: flex; flex-direction: column; }
     .filament { font-size: 0.78em; gap: 5px; max-width: 100%; }
     .filament .label { display: none; }
+    .waiting, .pc.vertical .waiting { font-size: 0.75em; }
+    .waiting ha-icon { display: none; }
     .spool { width: 14px; height: 14px; }
     .pc.vertical .ring { height: min(78cqw, 130px); }
   }

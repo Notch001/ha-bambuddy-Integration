@@ -3,6 +3,12 @@
 The section of a version becomes its GitHub release notes, which Home Assistant
 shows under **Settings → Updates** when the update is offered.
 
+## 0.18.0
+
+- Printer card: new option **Number of waiting jobs** (`show_queue: true`): a line under the filament
+  shows how many jobs are waiting for this printer ("2 jobs waiting", "No jobs waiting"). The running
+  print does not count. Off by default.
+
 ## 0.17.0
 
 - Cards: a printer with a problem (HMS errors or a failed print) now gets a **red frame**. It is drawn

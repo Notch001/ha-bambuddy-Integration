@@ -126,6 +126,7 @@ layout: auto             # auto | vertical (Ring oben, Werte darunter)
 ring_color: filament     # filament | state
 show_time: false         # Restzeit und Ende anzeigen
 show_cover: false        # Vorschaubild dezent im Ring
+show_queue: false        # Anzahl der Aufträge, die auf diesen Drucker warten
 ```
 
 - Während des Drucks hat der Ring die Farbe des laufenden Filaments (Weiß und Schwarz bekommen einen Rand, damit sie sichtbar bleiben).
