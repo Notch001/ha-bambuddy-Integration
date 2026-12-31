@@ -3,6 +3,12 @@
 The section of a version becomes its GitHub release notes, which Home Assistant
 shows under **Settings → Updates** when the update is offered.
 
+## 0.19.0
+
+- Printer card: the number of waiting jobs (`show_queue: true`) is now a **yellow badge** in the top left
+  corner that can be read from across the room. It replaces the line of text under the filament and is
+  hidden when no job is waiting.
+
 ## 0.18.0
 
 - Printer card: new option **Number of waiting jobs** (`show_queue: true`): a line under the filament

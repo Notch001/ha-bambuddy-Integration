@@ -7,7 +7,7 @@
  * One printer, compact (kitchen dashboards): type: custom:bambuddy-printer-card
  */
 
-const CARD_VERSION = "0.18.0";
+const CARD_VERSION = "0.19.0";
 
 const TEXT = {
   de: {
@@ -71,7 +71,6 @@ const TEXT = {
     pc_show_time: "Restzeit und Ende anzeigen",
     pc_show_cover: "Vorschaubild im Ring",
     pc_show_queue: "Anzahl wartender Aufträge",
-    pc_queue_0: "Keine Aufträge warten",
     pc_queue_1: "1 Auftrag wartet",
     pc_queue_n: "{n} Aufträge warten",
     pc_ring_color: "Ringfarbe",
@@ -154,7 +153,6 @@ const TEXT = {
     pc_show_time: "Show remaining and end time",
     pc_show_cover: "Preview image in the ring",
     pc_show_queue: "Number of waiting jobs",
-    pc_queue_0: "No jobs waiting",
     pc_queue_1: "1 job waiting",
     pc_queue_n: "{n} jobs waiting",
     pc_ring_color: "Ring colour",
@@ -1399,17 +1397,16 @@ class BambuddyPrinterCard extends HTMLElement {
       filament = `<div class="filament none"><span>${esc(t.pc_no_filament)}</span></div>`;
     }
 
-    // Jobs waiting for this printer (the running one does not count).
+    // Jobs waiting for this printer (the running one does not count): a badge that can be read from afar.
     const waiting = this._config.show_queue ? num(this._state("sensor.printer_queue")) : null;
-    const queue = waiting == null
-      ? ""
-      : `<div class="waiting${waiting ? "" : " none"}"><ha-icon icon="mdi:tray-full"></ha-icon><span>${esc(
-          waiting === 0 ? t.pc_queue_0 : waiting === 1 ? t.pc_queue_1 : t.pc_queue_n.replace("{n}", waiting),
-        )}</span></div>`;
+    const waitingText = waiting === 1 ? t.pc_queue_1 : t.pc_queue_n.replace("{n}", waiting);
+    const badge = waiting > 0
+      ? `<div class="badge${this._config.layout === "vertical" ? " large" : ""}" role="img" title="${esc(waitingText)}" aria-label="${esc(waitingText)}">${waiting > 99 ? "99+" : waiting}</div>`
+      : "";
 
     this.shadowRoot.innerHTML = `<style>${PRINTER_STYLE}</style>
       <ha-card class="${printing ? "printing" : ""}${hasError ? " has-error" : ""}" style="--accent:${stateColor}">
-        <div class="pc${this._config.layout === "vertical" ? " vertical" : ""}${queue ? " with-queue" : ""}">
+        <div class="pc${this._config.layout === "vertical" ? " vertical" : ""}">
           ${ring}
           <div class="info">
             <div class="top"><span class="name">${esc(this._printer.name)}</span>
@@ -1417,9 +1414,9 @@ class BambuddyPrinterCard extends HTMLElement {
             <div class="job${hasJob ? "" : " idle"}">${esc(title)}</div>
             ${time}
             ${filament}
-            ${queue}
           </div>
         </div>
+        ${badge}
       </ha-card>`;
   }
 }
@@ -1427,11 +1424,17 @@ class BambuddyPrinterCard extends HTMLElement {
 const PRINTER_STYLE = `
   /* Fill the height the dashboard gives the card (e.g. a fixed number of rows). */
   :host { display: block; height: 100%; }
-  ha-card { display: block; padding: 16px; height: 100%; box-sizing: border-box; container-type: inline-size; overflow: hidden; }
+  ha-card { display: block; padding: 16px; height: 100%; box-sizing: border-box; container-type: inline-size; overflow: hidden; position: relative; }
   /* Error frame: drawn inside the box (overlay, no border) so the layout never shifts. */
-  ha-card.has-error { position: relative; }
   ha-card.has-error::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     box-shadow: inset 0 0 0 3px var(--error-color, #db4437); }
+
+  /* Waiting jobs: top left, over the free corner beside the ring. The gap around it keeps it apart from the ring. */
+  .badge { position: absolute; top: 8px; left: 8px; z-index: 1; width: 1.65em; height: 1.65em; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: clamp(17px, 7.5cqw, 36px);
+    font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+    color: #1a1a1a; background: #ffc400; box-shadow: 0 0 0 4px var(--ha-card-background, var(--card-background-color, #fff)); }
+  .badge.large { font-size: clamp(17px, 11cqw, 52px); }
 
   .pc { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
   .ring { position: relative; width: clamp(104px, 34cqw, 150px); aspect-ratio: 1; container-type: inline-size; flex: none; }
@@ -1462,9 +1465,6 @@ const PRINTER_STYLE = `
   .filament > span:last-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .filament.loaded { gap: 6px; flex-wrap: wrap; }
   .filament .label, .filament.none { color: var(--secondary-text-color); font-size: 0.9em; }
-  .waiting { display: flex; align-items: center; gap: 6px; font-size: 0.95em; font-weight: 500; color: var(--primary-text-color); }
-  .waiting ha-icon { --mdc-icon-size: 16px; flex: none; }
-  .waiting.none { font-size: 0.9em; font-weight: 400; color: var(--secondary-text-color); }
   .spool { flex: none; display: inline-block; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box;
     background: radial-gradient(circle, var(--card-background-color, #fff) 0 22%, var(--spool) 24%);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-text-color) 22%, transparent); vertical-align: middle; }
@@ -1476,7 +1476,6 @@ const PRINTER_STYLE = `
   .pc.vertical .ring { width: auto; height: min(58cqw, 240px); min-height: 72px; flex: 0 1 auto; }
   /* Same room for the text on every card, so rings in a row are equally big. */
   .pc.vertical .info { align-items: center; justify-content: flex-start; width: 100%; gap: 6px; min-height: 8.6em; flex: none; }
-  .pc.vertical.with-queue .info { min-height: 10.6em; }
   /* Only the ring gives way when the card is short; text never gets clipped. */
   .pc.vertical .info > * { flex: none; }
   .pc.vertical .top { justify-content: center; }
@@ -1485,7 +1484,6 @@ const PRINTER_STYLE = `
   .pc.vertical .name { font-size: clamp(0.8em, 3.4cqw, 0.95em); }
   .pc.vertical .time { font-size: clamp(0.9em, 4.2cqw, 1.2em); }
   .pc.vertical .filament { font-size: clamp(0.95em, 4.4cqw, 1.25em); }
-  .pc.vertical .waiting { justify-content: center; font-size: clamp(0.95em, 4.4cqw, 1.25em); }
   .pc.vertical .filament, .pc.vertical .time { justify-content: center; }
   @container (max-width: 300px) {
     .pc { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 12px; }
@@ -1493,11 +1491,11 @@ const PRINTER_STYLE = `
     .info { align-items: center; width: 100%; }
     .top { justify-content: center; }
     .name { flex: 0 1 auto; }
-    .filament, .time, .waiting { justify-content: center; }
+    .filament, .time { justify-content: center; }
   }
   @container (max-width: 300px) {
     .pc.vertical .job { -webkit-line-clamp: 2; }
-    .pc.vertical .info, .pc.vertical.with-queue .info { min-height: 0; }
+    .pc.vertical .info { min-height: 0; }
   }
   /* Very narrow (three cards in a one-column section): only what matters. */
   @container (max-width: 200px) {
@@ -1515,8 +1513,6 @@ const PRINTER_STYLE = `
     .time > span { display: flex; flex-direction: column; }
     .filament { font-size: 0.78em; gap: 5px; max-width: 100%; }
     .filament .label { display: none; }
-    .waiting, .pc.vertical .waiting { font-size: 0.75em; }
-    .waiting ha-icon { display: none; }
     .spool { width: 14px; height: 14px; }
     .pc.vertical .ring { height: min(78cqw, 130px); }
   }
